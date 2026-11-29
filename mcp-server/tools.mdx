@@ -40,6 +40,8 @@ Every tool declares a title and the `readOnlyHint`, `destructiveHint` and `openW
 
 Secret values never pass through the MCP Server. It has no tool that creates or reveals a secret key, and no tool that returns a webhook signing secret. Do those in SolvaPay Console.
 
+The secret key, dispute, payout and webhook tools need an OAuth sign-in. A connection that authenticates with an API key gets `FORBIDDEN` from them.
+
 ---
 
 ## Account
@@ -63,11 +65,11 @@ With OAuth, this is the environment your account is in, and it changes when you 
 
 ### list_secret_keys
 
-Takes no parameters. Returns the keys of both environments: `id`, `name`, `environment`, `isActive`, `lastUsedAt`. Key values are never returned.
+Needs an OAuth sign-in. Takes no parameters. Returns the keys of both environments: `id`, `name`, `environment`, `isActive`, `lastUsedAt`. Key values are never returned.
 
 ### delete_secret_key
 
-Anything that still uses the key stops working at once. A connection that authenticates with this key loses access.
+Needs an OAuth sign-in. Deletes a key of the current environment. Anything that still uses the key stops working at once. A key of the other environment is `NOT_FOUND`: switch environment in SolvaPay Console to delete it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -336,7 +338,7 @@ Takes no parameters. Each server carries its name, its SolvaPay URL (`mcpProxyUr
 
 ### create_mcp_product
 
-Creates a product, its plans and a Managed MCP server that forwards to `originUrl`, and maps tools to plans. SolvaPay connects to `originUrl` to read its name and tools.
+Creates a product, its plans and a Managed MCP server that forwards to `originUrl`, and maps tools to plans. SolvaPay connects to `originUrl` to read its name and tools. On `TIMEOUT` the product may still have been created: check `list_mcp_servers` before you retry.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -500,7 +502,7 @@ Credits are the prepaid wallet. 100 credits = 1 USD cent.
 
 ### grant_credits
 
-Returns the new balance. Each call adds the credits again unless it carries the `idempotencyKey` of an earlier call.
+Returns the new balance. Each call adds the credits again unless it carries the `idempotencyKey` of an earlier call. A key belongs to the account, not the customer: reusing it for another customer fails with `CONFLICT` and grants nothing.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -578,7 +580,7 @@ Plan options name a meter by its `name`.
 
 ### get_meter_usage
 
-Returns the total and one value per bucket.
+Returns one value per bucket and a `total` for the range. The total follows the meter's `aggregation`, which is returned with the meter: the sum for `count` and `sum` meters, the highest or lowest bucket for `max` and `min` meters. An `avg` meter has no total.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
@@ -636,7 +638,7 @@ Returns the number of transactions as a single number.
 
 ## Disputes
 
-A dispute is a payment the customer contested with their bank.
+A dispute is a payment the customer contested with their bank. These tools need an OAuth sign-in.
 
 | Tool | Description |
 |---|---|
@@ -684,7 +686,7 @@ The account concedes and the customer keeps the money. This cannot be undone. Al
 
 ## Payouts
 
-These tools fail with `NOT_FOUND` when no payment account is connected in the current environment.
+These tools need an OAuth sign-in. They fail with `NOT_FOUND` when no payment account is connected in the current environment.
 
 | Tool | Description |
 |---|---|
@@ -751,7 +753,7 @@ Each tool takes one parameter:
 
 ## Webhooks
 
-See [Webhooks](/webhooks).
+See [Webhooks](/webhooks). These tools need an OAuth sign-in.
 
 | Tool | Description |
 |---|---|
@@ -798,6 +800,8 @@ Creates the endpoint in the current environment. The signing secret is not retur
 | `status` | string | Yes | `active` or `disabled` |
 
 ### delete_webhook_endpoint
+
+Fails with `NOT_FOUND` when the endpoint does not exist.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|

@@ -24,7 +24,7 @@ Yes. Every tool call is scoped to the provider account associated with your cred
 The MCP server supports two authentication methods:
 
 - **OAuth login** — The default, for Claude.ai, Claude Desktop, Cursor, VS Code, and other clients that support remote MCP servers. You sign in with your SolvaPay Console credentials (email code or Google) and authorize the connection. No API key needed. OAuth sessions use the environment your account is in.
-- **API key** — For clients that can't open a browser (the Claude Messages API, scripts, CI). Pass your secret key in the `Authorization: Bearer <secret key>` header. The MCP server doesn't read `X-API-Key`. An API key can't use the secret key, dispute, payout and webhook tools: those need the OAuth login.
+- **API key** — For clients that can't open a browser (the Claude Messages API, scripts, CI). Pass your secret key in the `Authorization: Bearer <secret key>` header. The MCP server doesn't read `X-API-Key`.
 
 **Can only existing providers connect?**
 
@@ -88,7 +88,7 @@ Arguments that don't match a tool's input schema are rejected before the tool ru
 |---|---|
 | `VALIDATION_ERROR` | The request was understood but its values were not accepted |
 | `UNAUTHORIZED` | Invalid or expired credentials (API key or OAuth token) |
-| `FORBIDDEN` | Your account or credential isn't allowed to do this. The secret key, dispute, payout and webhook tools need an OAuth sign-in |
+| `FORBIDDEN` | Your account isn't allowed to do this |
 | `NOT_FOUND` | The requested resource does not exist |
 | `CONFLICT` | The change conflicts with the current state of the resource |
 | `RATE_LIMITED` | Too many requests. Retry later |

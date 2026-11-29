@@ -40,8 +40,6 @@ Every tool declares a title and the `readOnlyHint`, `destructiveHint` and `openW
 
 Secret values never pass through the MCP Server. It has no tool that creates or reveals a secret key, and no tool that returns a webhook signing secret. Do those in SolvaPay Console.
 
-The secret key, dispute, payout and webhook tools need an OAuth sign-in. A connection that authenticates with an API key gets `FORBIDDEN` from them.
-
 ---
 
 ## Account
@@ -65,11 +63,11 @@ With OAuth, this is the environment your account is in, and it changes when you 
 
 ### list_secret_keys
 
-Needs an OAuth sign-in. Takes no parameters. Returns the keys of both environments: `id`, `name`, `environment`, `isActive`, `lastUsedAt`. Key values are never returned.
+Takes no parameters. Returns the keys of both environments: `id`, `name`, `environment`, `isActive`, `lastUsedAt`. Key values are never returned.
 
 ### delete_secret_key
 
-Needs an OAuth sign-in. Deletes a key of the current environment. Anything that still uses the key stops working at once. A key of the other environment is `NOT_FOUND`: switch environment in SolvaPay Console to delete it.
+Deletes a key of the current environment. Anything that still uses the key stops working at once. A key of the other environment is `NOT_FOUND`: switch environment in SolvaPay Console to delete it.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -638,7 +636,7 @@ Returns the number of transactions as a single number.
 
 ## Disputes
 
-A dispute is a payment the customer contested with their bank. These tools need an OAuth sign-in.
+A dispute is a payment the customer contested with their bank.
 
 | Tool | Description |
 |---|---|
@@ -686,7 +684,7 @@ The account concedes and the customer keeps the money. This cannot be undone. Al
 
 ## Payouts
 
-These tools need an OAuth sign-in. They fail with `NOT_FOUND` when no payment account is connected in the current environment.
+These tools fail with `NOT_FOUND` when no payment account is connected in the current environment.
 
 | Tool | Description |
 |---|---|
@@ -753,7 +751,7 @@ Each tool takes one parameter:
 
 ## Webhooks
 
-See [Webhooks](/webhooks). These tools need an OAuth sign-in.
+See [Webhooks](/webhooks).
 
 | Tool | Description |
 |---|---|

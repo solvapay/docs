@@ -64,27 +64,34 @@ Tool calls will fail with a connection error. The SolvaPay MCP Server runs on Go
 
 Yes. All communication between your MCP client and the SolvaPay server uses HTTPS (TLS 1.2+).
 
-## Error Handling
+## Error handling
 
 **What does a tool error look like?**
 
-Failed tool calls return a JSON error:
+A tool call that fails returns an error result (`isError: true`) whose text is this JSON:
 
 ```json
 {
   "success": false,
   "error": {
     "code": "NOT_FOUND",
-    "message": "Customer with reference cus_INVALID not found"
+    "message": "Customer not found: cus_INVALID"
   }
 }
 ```
 
-**What are the common error codes?**
+Arguments that don't match a tool's input schema are rejected before the tool runs, with your client's standard invalid-parameters error.
+
+**What are the error codes?**
 
 | Code | Description |
 |---|---|
-| `NOT_FOUND` | The requested resource does not exist |
-| `VALIDATION_ERROR` | Invalid or missing parameters |
+| `VALIDATION_ERROR` | The request was understood but its values were not accepted |
 | `UNAUTHORIZED` | Invalid or expired credentials (API key or OAuth token) |
-| `INTERNAL_ERROR` | Server-side error — retry or contact support |
+| `FORBIDDEN` | Your account isn't allowed to do this |
+| `NOT_FOUND` | The requested resource does not exist |
+| `CONFLICT` | The change conflicts with the current state of the resource |
+| `RATE_LIMITED` | Too many requests. Retry later |
+| `REQUEST_REJECTED` | The request was refused for a reason the `message` states |
+| `TIMEOUT` | No reply in time. The action may still have completed: check its result before you retry |
+| `INTERNAL_ERROR` | Server-side error. Retry or contact support |

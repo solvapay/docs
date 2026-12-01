@@ -1,6 +1,6 @@
 ---
 title: "Tools"
-description: "Complete reference for the 70 tools exposed by the SolvaPay MCP Server, organised across 15 domains."
+description: "Complete reference for the 58 tools exposed by the SolvaPay MCP Server, organised across 13 domains."
 ---
 
 The SolvaPay MCP Server gives AI agents — and any MCP-compatible client — full
@@ -12,7 +12,7 @@ Parameters marked **Required** must always be provided. Optional parameters can
 be omitted and will either use a sensible default or be ignored.
 </Tip>
 
-Every tool result except `get_environment`'s starts with an `Environment: sandbox` or `Environment: live` line (`live` is production), followed by the result as JSON. It names the environment the call ran against: your account's current environment.
+Every tool result starts with an `Environment: sandbox` or `Environment: live` line (`live` is production), followed by the result as JSON. It names the environment the call ran against: your account's current environment.
 
 A call that fails returns an error result with a `code` and a `message`. See [Error handling](/mcp-server/faq#error-handling).
 
@@ -20,25 +20,28 @@ List tools return one page at a time. `limit` takes 1 to 100 and defaults to 20.
 
 Every tool declares a title and the `readOnlyHint`, `destructiveHint` and `openWorldHint` annotations, so your client can tell a read from a change before it runs the tool.
 
+Your client lists only the tools your team role allows. Any team member can use the catalog, customer, purchase, credit-balance, usage and checkout tools. Tools that move money, read the account's finances, change webhooks or secret keys, delete records, grant credits or put a customer on a plan need the **admin** or **owner** role. Changing the payout schedule and creating a payout need the **owner** role. Each domain below names the tools a member can't use. See your role in SolvaPay Console under **Settings > Users**.
+
 | Domain | Tools | Count |
 |---|---|--:|
-| [Account](#account) | `get_account` · `get_environment` · `list_secret_keys` · `delete_secret_key` | 4 |
-| [Customer Management](#customer-management) | `create_customer` · `get_customer` · `list_customers` · `update_customer` · `delete_customer` · `ensure_customer` | 6 |
+| [Account](#account) | `get_account` · `list_team_members` · `list_secret_keys` · `delete_secret_key` | 4 |
+| [Customer Management](#customer-management) | `create_customer` · `get_customer` · `list_customers` · `update_customer` · `delete_customer` | 5 |
 | [Product Management](#product-management) | `create_product` · `get_product` · `list_products` · `update_product` · `clone_product` · `delete_product` | 6 |
-| [Plan Management](#plan-management) | `create_plan` · `get_plan` · `list_plans` · `list_plans_for_product` · `update_plan` · `clone_plan` · `reorder_plans` · `delete_plan` | 8 |
-| [Managed MCP](#managed-mcp) | `list_mcp_servers` · `get_mcp_server` · `create_mcp_product` · `configure_mcp_plans` | 4 |
-| [Purchase Management](#purchase-management) | `list_purchases` · `get_purchase` · `get_purchases_by_customer` · `get_purchases_by_product` · `activate_plan` · `cancel_renewal` · `reactivate_purchase` · `check_limits` | 8 |
+| [Plan Management](#plan-management) | `create_plan` · `get_plan` · `list_plans` · `update_plan` · `clone_plan` · `reorder_plans` · `delete_plan` | 7 |
+| [Purchase Management](#purchase-management) | `list_purchases` · `get_purchase` · `activate_plan` · `cancel_renewal` · `reactivate_purchase` | 5 |
 | [Payment & Checkout](#payment--checkout) | `create_checkout_session` · `create_customer_session` | 2 |
 | [Credits](#credits) | `get_credit_balance` · `grant_credits` · `list_credit_activity` · `get_auto_recharge` · `disable_auto_recharge` | 5 |
-| [Usage](#usage) | `record_usage` · `record_bulk_usage` · `list_meters` · `get_meter_usage` | 4 |
-| [Transactions & Refunds](#transactions--refunds) | `list_transactions` · `get_transaction` · `get_transaction_stats` · `create_refund` | 4 |
+| [Usage](#usage) | `list_meters` · `get_meter_usage` | 2 |
+| [Transactions & Refunds](#transactions--refunds) | `list_transactions` · `get_transaction` · `create_refund` | 3 |
 | [Disputes](#disputes) | `list_disputes` · `get_dispute` · `submit_dispute_evidence` · `accept_dispute` | 4 |
 | [Payouts](#payouts) | `get_payment_account` · `get_payout_settings` · `list_payouts` · `update_payout_schedule` · `create_payout` | 5 |
 | [Financial reports](#financial-reports) | `get_revenue` · `get_cash_flow` · `get_revenue_by_product` | 3 |
 | [Webhooks](#webhooks) | `list_webhook_endpoints` · `list_webhook_event_types` · `create_webhook_endpoint` · `update_webhook_endpoint` · `set_webhook_endpoint_status` · `delete_webhook_endpoint` · `send_test_webhook` | 7 |
-| | **Total** | **70** |
+| | **Total** | **58** |
 
 Secret values never pass through the MCP Server. It has no tool that creates or reveals a secret key, and no tool that returns a webhook signing secret. Do those in SolvaPay Console.
+
+Recording usage is your app's job, through the [SDK](/sdks/typescript/intro): the MCP Server reads usage but does not record it.
 
 ---
 
@@ -47,19 +50,17 @@ Secret values never pass through the MCP Server. It has no tool that creates or 
 | Tool | Description |
 |---|---|
 | `get_account` | Get the account this connection works on |
-| `get_environment` | Get the environment (sandbox or production) this connection works on |
+| `list_team_members` | List your team and each member's role |
 | `list_secret_keys` | List secret keys, without their values |
 | `delete_secret_key` | Delete a secret key |
 
 ### get_account
 
-Takes no parameters. Returns the account's display name, legal name, support contact and default currency, its `environment`, and `paymentSetup`: whether the account can take payments and receive payouts. Call it first to confirm which account a change applies to.
+Takes no parameters. Returns the account's display name, legal name, support contact and default currency, its `environment` (`sandbox` or `live`), and `paymentSetup`: whether the account can take payments and receive payouts. Call it first to confirm which account and environment a change applies to.
 
-### get_environment
+### list_team_members
 
-Takes no parameters. Returns `{ "environment": "sandbox" }` or `{ "environment": "live" }`.
-
-With OAuth, this is the environment your account is in, and it changes when you switch in SolvaPay Console. With an API key, it's the key's environment, which must match the account's.
+Takes no parameters. Returns each member's `name`, `email`, `role` (`owner`, `admin` or `member`) and `lastLoginAt`. Invite people and change roles in SolvaPay Console.
 
 ### list_secret_keys
 
@@ -73,6 +74,8 @@ Deletes a key of the current environment. Anything that still uses the key stops
 |---|---|---|---|
 | `keyId` | string | Yes | Id of the key, from `list_secret_keys` |
 
+A member can't use `list_secret_keys` or `delete_secret_key`.
+
 ---
 
 ## Customer Management
@@ -84,7 +87,6 @@ Deletes a key of the current environment. Anything that still uses the key stops
 | `list_customers` | List customers with search and pagination |
 | `update_customer` | Update a customer's details |
 | `delete_customer` | Delete a customer |
-| `ensure_customer` | Create or retrieve a customer by email (idempotent) |
 
 ### create_customer
 
@@ -125,19 +127,11 @@ Deletes a key of the current environment. Anything that still uses the key stops
 
 ### delete_customer
 
+The customer's purchases are not cancelled. Cancel them first with `cancel_renewal`. A member can't delete a customer.
+
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `reference` | string | Yes | Customer reference |
-
-### ensure_customer
-
-Returns the customer matching `externalRef`. If there is none, returns the customer matching `email`. If there is none, creates one.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `email` | string | Yes | Customer email |
-| `name` | string | No | Customer name (used only on creation) |
-| `externalRef` | string | No | Your system's ID for this customer |
 
 ---
 
@@ -199,6 +193,8 @@ Returns the customer matching `externalRef`. If there is none, returns the custo
 
 ### delete_product
 
+A member can't delete a product.
+
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `reference` | string | Yes | Product reference |
@@ -211,8 +207,7 @@ Returns the customer matching `externalRef`. If there is none, returns the custo
 |---|---|
 | `create_plan` | Create a new plan inside a product |
 | `get_plan` | Retrieve a specific plan within a product |
-| `list_plans` | List all plans across all products |
-| `list_plans_for_product` | List plans belonging to a specific product |
+| `list_plans` | List plans, of one product or of every product |
 | `update_plan` | Update an existing plan |
 | `clone_plan` | Copy a plan within its product |
 | `reorder_plans` | Set the order of a product's plans |
@@ -254,19 +249,16 @@ Example `options` for a $19/month plan:
 
 ### list_plans
 
+With `productRef`, lists that product's plans in their display order. Without it, lists the plans of every product, newest first.
+
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `limit` | number | No | 20 | Maximum results (1 to 100) |
 | `offset` | number | No | 0 | Pagination offset |
+| `productRef` | string | No | — | Only the plans of this product |
 | `status` | string | No | — | `active`, `inactive`, or `archived` |
 | `requiresPayment` | boolean | No | — | Filter by whether any charge amount is positive |
 | `search` | string | No | — | Text to match against plan name and reference |
-
-### list_plans_for_product
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `productRef` | string | Yes | Reference of the product |
 
 ### update_plan
 
@@ -306,58 +298,12 @@ The order is the one plans appear in on pricing surfaces.
 
 ### delete_plan
 
+A member can't delete a plan.
+
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `productRef` | string | Yes | Reference of the product |
 | `planRef` | string | Yes | Reference of the plan to delete |
-
----
-
-## Managed MCP
-
-| Tool | Description |
-|---|---|
-| `list_mcp_servers` | List Managed MCP servers |
-| `get_mcp_server` | Retrieve a Managed MCP server by id |
-| `create_mcp_product` | Put an existing MCP server behind SolvaPay in one step |
-| `configure_mcp_plans` | Set the plans of a Managed MCP product and its tool mapping |
-
-See [Managed MCP](/no-code-mcp/overview).
-
-### list_mcp_servers
-
-Takes no parameters. Each server carries its name, its SolvaPay URL (`mcpProxyUrl`), the origin URL it forwards to, its tools and its product.
-
-### get_mcp_server
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `serverId` | string | Yes | Id of the server, from `list_mcp_servers` |
-
-### create_mcp_product
-
-Creates a product, its plans and a Managed MCP server that forwards to `originUrl`, and maps tools to plans. SolvaPay connects to `originUrl` to read its name and tools. On `TIMEOUT` the product may still have been created: check `list_mcp_servers` before you retry.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `originUrl` | string | Yes | HTTPS URL of the MCP server to put behind SolvaPay |
-| `name` | string | No | Product name (defaults to the name the origin reports) |
-| `description` | string | No | Product description |
-| `imageUrl` | string | No | Public image URL for the product |
-| `mcpDomain` | string | No | Subdomain wanted for the SolvaPay URL |
-| `authHeaderName` | string | No | Name of the header SolvaPay sends to authenticate to the origin |
-| `authApiKey` | string | No | Value of that header. Stored encrypted and never returned |
-| `plans` | array | No | Plans to create. Each has a `key` of your own, a `name`, and `options` as in `create_plan` |
-| `tools` | array | No | Per tool: `name`, and either `planKeys` (the plans that include it) or `noPlan: true` |
-| `metadata` | object | No | Arbitrary metadata |
-
-### configure_mcp_plans
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `productRef` | string | Yes | Reference of the Managed MCP product |
-| `plans` | array | No | Plans, in the same shape as in `create_mcp_product` |
-| `toolMapping` | array | No | Per tool: `name` and `planKeys` |
 
 ---
 
@@ -367,14 +313,11 @@ Creates a product, its plans and a Managed MCP server that forwards to `originUr
 |---|---|
 | `list_purchases` | List all purchases |
 | `get_purchase` | Retrieve a purchase by reference |
-| `get_purchases_by_customer` | Purchases for a customer |
-| `get_purchases_by_product` | Purchases for a product |
 | `activate_plan` | Put a customer on a plan |
 | `cancel_renewal` | Cancel renewal of a purchase |
 | `reactivate_purchase` | Undo a scheduled cancellation |
-| `check_limits` | Check usage limits for a customer/product pair |
 
-The three list tools return purchases newest first. `status` is one of `pending`, `active`, `trialing`, `past_due`, `cancelled`, `expired`, `suspended`, or `refunded`.
+`list_purchases` returns purchases newest first. `status` is one of `pending`, `active`, `trialing`, `past_due`, `cancelled`, `expired`, `suspended`, or `refunded`.
 
 ### list_purchases
 
@@ -383,7 +326,7 @@ The three list tools return purchases newest first. `status` is one of `pending`
 | `limit` | number | No | 20 | Maximum results (1 to 100) |
 | `offset` | number | No | 0 | Pagination offset |
 | `status` | string | No | — | Filter by status |
-| `productRef` | string | No | — | Only purchases of this product |
+| `productRef` | string | No | — | Only purchases of this product. Credit top-ups are left out |
 | `customerRef` | string | No | — | Only purchases by this customer |
 | `startDateFrom` | string | No | — | Only purchases that started on or after this date (`YYYY-MM-DD`) |
 | `startDateTo` | string | No | — | Only purchases that started on or before this date (`YYYY-MM-DD`) |
@@ -394,29 +337,9 @@ The three list tools return purchases newest first. `status` is one of `pending`
 |---|---|---|---|
 | `reference` | string | Yes | Purchase reference |
 
-### get_purchases_by_customer
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `customerRef` | string | Yes | — | Customer reference |
-| `limit` | number | No | 20 | Maximum results (1 to 100) |
-| `offset` | number | No | 0 | Pagination offset |
-| `status` | string | No | — | Filter by status |
-
-### get_purchases_by_product
-
-Credit top-ups are left out.
-
-| Parameter | Type | Required | Default | Description |
-|---|---|---|---|---|
-| `productRef` | string | Yes | — | Product reference |
-| `limit` | number | No | 20 | Maximum results (1 to 100) |
-| `offset` | number | No | 0 | Pagination offset |
-| `status` | string | No | — | Filter by status |
-
 ### activate_plan
 
-Free plans and usage-based plans activate at once. A plan that needs payment up front is not activated: the result has status `payment_required` and a checkout URL for the customer. `status` is one of `activated`, `already_active`, `already_purchased`, `topup_required`, `payment_required`, or `invalid`.
+A member can't use this tool. Free plans and usage-based plans activate at once. A plan that needs payment up front is not activated: the result has status `payment_required` and a checkout URL for the customer. `status` is one of `activated`, `already_active`, `already_purchased`, `topup_required`, `payment_required`, or `invalid`.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -440,15 +363,6 @@ Works only while the purchase is still active: cancelled with `cancel_renewal` a
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `purchaseRef` | string | Yes | Purchase reference |
-
-### check_limits
-
-Returns usage-limit status for a customer/product pair. If limits are exceeded, the tool creates a checkout session and the response includes its URL for the customer to upgrade.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `customerRef` | string | Yes | Customer reference |
-| `productRef` | string | Yes | Product reference |
 
 ---
 
@@ -500,7 +414,7 @@ Credits are the prepaid wallet. 100 credits = 1 USD cent.
 
 ### grant_credits
 
-Returns the new balance. Each call adds the credits again unless it carries the `idempotencyKey` of an earlier call. A key belongs to the account, not the customer: reusing it for another customer fails with `CONFLICT` and grants nothing.
+Returns the new balance. Each call adds the credits again unless it carries the `idempotencyKey` of an earlier call. A key belongs to the account, not the customer: reusing it for another customer fails with `CONFLICT` and grants nothing. A member can't grant credits.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
@@ -537,36 +451,12 @@ Newest first: usage, top-ups, grants, refunds and adjustments, each with the bal
 
 ## Usage
 
+Your app records usage through the SDK. These tools read it.
+
 | Tool | Description |
 |---|---|
-| `record_usage` | Record a single usage event |
-| `record_bulk_usage` | Record multiple usage events in one call |
 | `list_meters` | List the account's meters |
 | `get_meter_usage` | Get the usage recorded on a meter over a time range |
-
-### record_usage
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `customerRef` | string | Yes | Customer reference |
-| `productRef` | string | Yes | Product reference |
-| `outcome` | string | Yes | Outcome identifier (e.g. `success`, `failure`) |
-| `actionType` | string | No | Action type recorded on the usage event (defaults to `api_call`) |
-| `value` | number | No | Amount to record (defaults to 1) |
-| `purchaseRef` | string | No | Purchase to attribute the usage to |
-| `description` | string | No | Description stored on the usage event |
-| `timestamp` | string | No | When the event occurred (ISO 8601, defaults to now) |
-| `properties` | object | No | Arbitrary tags stored on the usage event |
-
-Each call adds a usage event. Don't repeat a call that succeeded.
-
-### record_bulk_usage
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `events` | array | Yes | Array of usage-event objects (same schema as `record_usage`) |
-
-Each object in `events` accepts the same fields as `record_usage`.
 
 ### list_meters
 
@@ -592,19 +482,23 @@ Returns one value per bucket and a `total` for the range. The total follows the 
 
 ## Transactions & Refunds
 
+A member can't use these tools.
+
 | Tool | Description |
 |---|---|
 | `list_transactions` | List transactions with filters |
 | `get_transaction` | Retrieve a transaction by reference |
-| `get_transaction_stats` | Count transactions |
 | `create_refund` | Refund a transaction (full or partial) |
 
 ### list_transactions
+
+Newest first. Give `customerRef` to find the transaction to refund for a customer.
 
 | Parameter | Type | Required | Default | Description |
 |---|---|---|---|---|
 | `limit` | number | No | 20 | Maximum results (1 to 100) |
 | `offset` | number | No | 0 | Pagination offset |
+| `customerRef` | string | No | — | Only this customer's transactions |
 | `status` | string | No | — | `initiated`, `completed`, `failed`, or `cancelled` |
 | `fromDate` | string | No | — | Start date (ISO 8601) |
 | `toDate` | string | No | — | End date (ISO 8601) |
@@ -614,15 +508,6 @@ Returns one value per bucket and a `total` for the range. The total follows the 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `transactionRef` | string | Yes | Transaction reference |
-
-### get_transaction_stats
-
-Returns the number of transactions as a single number.
-
-| Parameter | Type | Required | Description |
-|---|---|---|---|
-| `fromDate` | string | No | Start date (ISO 8601) |
-| `toDate` | string | No | End date (ISO 8601) |
 
 ### create_refund
 
@@ -636,7 +521,7 @@ Returns the number of transactions as a single number.
 
 ## Disputes
 
-A dispute is a payment the customer contested with their bank.
+A dispute is a payment the customer contested with their bank. A member can't use these tools.
 
 | Tool | Description |
 |---|---|
@@ -684,7 +569,7 @@ The account concedes and the customer keeps the money. This cannot be undone. Al
 
 ## Payouts
 
-These tools fail with `NOT_FOUND` when no payment account is connected in the current environment.
+These tools fail with `NOT_FOUND` when no payment account is connected in the current environment. A member can't use them, and only the owner can use `update_payout_schedule` and `create_payout`.
 
 | Tool | Description |
 |---|---|
@@ -733,7 +618,7 @@ This moves money and cannot be undone.
 
 ## Financial reports
 
-The figures on the **Financials** page of SolvaPay Console. `currency` in each result names the currency of the figures.
+The figures on the **Financials** page of SolvaPay Console. `currency` in each result names the currency of the figures. A member can't use these tools.
 
 | Tool | Description |
 |---|---|
@@ -751,7 +636,7 @@ Each tool takes one parameter:
 
 ## Webhooks
 
-See [Webhooks](/webhooks).
+See [Webhooks](/webhooks). A member can't use these tools.
 
 | Tool | Description |
 |---|---|

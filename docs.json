@@ -228,6 +228,46 @@
     {
       "source": "/mcp-hosts/grok",
       "destination": "/mcp-hosts/grok-bot"
+    },
+    {
+      "source": "/getting-started",
+      "destination": "/"
+    },
+    {
+      "source": "/getting-started/create-account",
+      "destination": "/get-started/create-account"
+    },
+    {
+      "source": "/getting-started/test-in-sandbox",
+      "destination": "/get-started/test-in-sandbox"
+    },
+    {
+      "source": "/getting-started/go-live",
+      "destination": "/get-started/go-live"
+    },
+    {
+      "source": "/getting-started/create-product",
+      "destination": "/get-started/create-product"
+    },
+    {
+      "source": "/sdks/typescript/getting-started/quick-start",
+      "destination": "/sdks/typescript/setup/quick-start"
+    },
+    {
+      "source": "/sdks/typescript/getting-started/installation",
+      "destination": "/sdks/typescript/setup/installation"
+    },
+    {
+      "source": "/sdks/typescript/getting-started/core-concepts",
+      "destination": "/sdks/typescript/setup/core-concepts"
+    },
+    {
+      "source": "/sdks/typescript/getting-started/cli",
+      "destination": "/sdks/typescript/setup/cli"
+    },
+    {
+      "source": "/sdks/typescript/getting-started/introduction",
+      "destination": "/sdks/typescript/intro"
     }
   ],
   "markdown": {

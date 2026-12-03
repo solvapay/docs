@@ -15,16 +15,13 @@ Any assistant that supports the Model Context Protocol with Streamable HTTP tran
 
 **Is my data isolated?**
 
-Yes. Every tool call is scoped to the provider account associated with your credentials. You cannot access another provider's data.
+Yes. Every tool call is scoped to the provider account you signed in to. You cannot access another provider's data. Your team role also limits which tools you can use. See [Team roles](/mcp-server/tools).
 
 ## Authentication
 
 **What authentication methods are supported?**
 
-The MCP server supports two authentication methods:
-
-- **OAuth login** — The default, for Claude.ai, Claude Desktop, Cursor, VS Code, and other clients that support remote MCP servers. You sign in with your SolvaPay Console credentials (email code or Google) and authorize the connection. No API key needed. OAuth sessions use the environment your account is in.
-- **API key** — For clients that can't open a browser (the Claude Messages API, scripts, CI). Pass your secret key in the `Authorization: Bearer <secret key>` header. The MCP server doesn't read `X-API-Key`.
+OAuth only, for Claude.ai, Claude Desktop, Cursor, VS Code, and other clients that support remote MCP servers. You sign in with your SolvaPay Console credentials (email code or Google) and authorize the connection. The server doesn't accept secret API keys. OAuth sessions use the environment your account is in.
 
 **Can only existing providers connect?**
 
@@ -33,14 +30,6 @@ Yes. The OAuth flow only allows sign-in — it does not create new accounts. You
 **Which environment does the MCP server use?**
 
 The one your account is in. A new account starts in sandbox. When you switch between sandbox and production in SolvaPay Console, the next tool call uses the new environment, with no need to reconnect. Each tool result starts with an `Environment: sandbox` or `Environment: live` line (`live` is production), and the `get_account` tool returns it with the account.
-
-**Can I use both sandbox and production keys?**
-
-Not at the same time. A key only works while your account is in its environment: `sk_sandbox_` in sandbox, `sk_live_` in production. A key for the other environment is rejected with a message that names the key to use. To move between environments, switch in SolvaPay Console, then update the key in your configuration. With OAuth you don't need to change anything. See [Use an API key instead](/mcp-server/installation#use-an-api-key-instead).
-
-**What happens if my API key is compromised?**
-
-Revoke the key immediately in your SolvaPay Console under **Developers > API Keys**, then generate a new one and update your MCP configuration.
 
 **What happens if my OAuth session expires?**
 
@@ -87,8 +76,8 @@ Arguments that don't match a tool's input schema are rejected before the tool ru
 | Code | Description |
 |---|---|
 | `VALIDATION_ERROR` | The request was understood but its values were not accepted |
-| `UNAUTHORIZED` | Invalid or expired credentials (API key or OAuth token) |
-| `FORBIDDEN` | Your account isn't allowed to do this |
+| `UNAUTHORIZED` | Invalid or expired OAuth token |
+| `FORBIDDEN` | Your account or team role isn't allowed to do this |
 | `NOT_FOUND` | The requested resource does not exist |
 | `CONFLICT` | The change conflicts with the current state of the resource |
 | `RATE_LIMITED` | Too many requests. Retry later |

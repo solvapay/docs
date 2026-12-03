@@ -17,9 +17,9 @@ Use the action button below to connect SolvaPay MCP with the correct endpoint.
 | **Transport** | Streamable HTTP (stateless) |
 | **Authentication** | OAuth 2.0 — sign in with your SolvaPay account |
 
-You don't need an API key. Add the endpoint to your client, and the client opens the SolvaPay sign-in page the first time it connects. Sign in with your SolvaPay provider account (email code or Google) and click **Authorize**. Only existing SolvaPay providers can connect; no new account is created during this flow.
+The server accepts OAuth sign-in only. A secret API key doesn't work on this endpoint. Add the endpoint to your client, and the client opens the SolvaPay sign-in page the first time it connects. Sign in with your SolvaPay provider account (email code or Google) and click **Authorize**. Only existing SolvaPay providers can connect; no new account is created during this flow.
 
-The connection works on the environment your account is in: sandbox for a new account, production once you switch in SolvaPay Console. Switching takes effect on the next tool call, without reconnecting. From a client that can't open a browser, [use an API key](#use-an-api-key-instead) instead.
+The connection works on the environment your account is in: sandbox for a new account, production once you switch in SolvaPay Console. Switching takes effect on the next tool call, without reconnecting. Your team role decides which tools you see. See [Team roles](/mcp-server/tools).
 
 ## Cursor IDE
 
@@ -92,28 +92,7 @@ Don't add SolvaPay to `claude_desktop_config.json`. That file is for local serve
 
 ## Claude API (Messages API)
 
-The Messages API can't open a browser, so it can't use the OAuth sign-in. Pass a SolvaPay secret key as the `authorization_token` instead (see [Use an API key instead](#use-an-api-key-instead)):
-
-```json
-{
-  "mcp_servers": [
-    {
-      "type": "url",
-      "url": "https://mcp.solvapay.com/mcp",
-      "name": "solvapay",
-      "authorization_token": "sk_sandbox_your_key_here"
-    }
-  ],
-  "tools": [
-    {
-      "type": "mcp_toolset",
-      "mcp_server_name": "solvapay"
-    }
-  ]
-}
-```
-
-This requires the beta header `anthropic-beta: mcp-client-2025-11-20`. The API does not use the browser-based OAuth flow — pass the token directly.
+The Messages API can't open a browser, so it can't complete the OAuth sign-in, and the SolvaPay MCP Server doesn't accept a secret key. To manage your account from the API, use a client that supports OAuth, such as Claude.ai or Claude Desktop. To call SolvaPay from your own code, use the [SDKs](/sdks/typescript/intro) and your secret key.
 
 ## OpenClaw Gateway
 
@@ -126,27 +105,6 @@ See the [plugin README](https://github.com/solvapay/solvapay-openclaw) for full 
 ## Other MCP Clients
 
 The SolvaPay MCP Server uses **Streamable HTTP** and the standard MCP authorization flow (OAuth 2.0 with PKCE and dynamic client registration). Any MCP client that supports remote servers with OAuth can connect: add `https://mcp.solvapay.com/mcp` and sign in when prompted.
-
-## Use an API key instead
-
-Use a secret API key only when your client can't open a browser, such as the Claude Messages API, CI jobs, or scripts. Everywhere else, OAuth is simpler and follows your account's environment.
-
-Get a key from **SolvaPay Console > Developers > API Keys** and send it in the `Authorization` header. Use the key for the environment your account is in: `sk_sandbox_` while it's in sandbox, `sk_live_` once you've switched to production. A key for the other environment is rejected, so after you switch in SolvaPay Console, replace the key in your configuration.
-
-```json
-{
-  "mcpServers": {
-    "solvapay": {
-      "url": "https://mcp.solvapay.com/mcp",
-      "headers": {
-        "Authorization": "Bearer sk_sandbox_your_key_here"
-      }
-    }
-  }
-}
-```
-
-The MCP server only reads `Authorization: Bearer`. An `X-API-Key` header is ignored. Keep keys out of shared or committed config files.
 
 ## Verifying the Connection
 
@@ -162,19 +120,11 @@ Each tool result starts with an `Environment: sandbox` or `Environment: live` li
 
 **"Authentication required" error**
 
-Your client connected without signing in. Reconnect SolvaPay in your client to restart the sign-in. If you use an API key, check that it's sent as `Authorization: Bearer <secret key>`; an `X-API-Key` header is ignored and gives this error.
+Your client connected without signing in. Reconnect SolvaPay in your client to restart the sign-in. Secret API keys aren't accepted on this endpoint, so a client configured with a key gets this error too. Switch it to the OAuth sign-in.
 
 **"Invalid or expired access token" error**
 
-The server couldn't verify your credentials. With OAuth, your session has expired; sessions last up to 24 hours. Reconnect SolvaPay in your client to sign in again. With an API key, the key isn't valid: verify it in **SolvaPay Console > Developers > API Keys**, check that you copied the full key, and check that it hasn't been revoked.
-
-**"This is a sandbox secret key, but your SolvaPay account is in live mode" error**
-
-Only applies when you use an API key. The server returns `403` because the key belongs to the other environment. Your account was switched to production, but the configuration still sends a sandbox key. The full message names the key to use:
-
-> This is a sandbox secret key, but your SolvaPay account is in live mode. Use your live secret key (sk_live_...), or switch the account back to sandbox in the SolvaPay Console.
-
-Replace the key with one for the account's current environment, or switch the account back in SolvaPay Console. The same applies the other way round, to a production key while the account is in sandbox.
+Your OAuth session has expired. Sessions last up to 24 hours. Reconnect SolvaPay in your client to sign in again.
 
 **"Invalid or expired provider token" error**
 

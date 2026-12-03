@@ -18,11 +18,11 @@ The Model Context Protocol is an open standard that allows AI assistants (like C
 
 ## Authentication
 
-You sign in with OAuth in every client that supports remote MCP servers, including Claude.ai, Claude Desktop, Cursor, and VS Code. No API key required. The client opens the SolvaPay login page, and after you sign in and authorize, it receives a token automatically. See [Installation](/mcp-server/installation) for each client's setup.
+You sign in with OAuth in every client that supports remote MCP servers, including Claude.ai, Claude Desktop, Cursor, and VS Code. The server accepts OAuth only, so a secret API key doesn't work here. The client opens the SolvaPay login page, and after you sign in and authorize, it receives a token automatically. See [Installation](/mcp-server/installation) for each client's setup.
 
 OAuth sessions work on the environment your account is in. A new account starts in sandbox, and when you switch between sandbox and production in SolvaPay Console, the next tool call uses the new environment. You don't need to reconnect. Each tool result starts with an `Environment: sandbox` or `Environment: live` line (`live` is production), so you can see which data a call used.
 
-Use a secret API key only from a client that can't open a browser. See [Use an API key instead](/mcp-server/installation#use-an-api-key-instead).
+Your team role decides which tools you see. See [Team roles](/mcp-server/tools).
 
 ## What can you do?
 

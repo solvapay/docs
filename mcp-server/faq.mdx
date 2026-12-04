@@ -32,7 +32,7 @@ Yes. The OAuth flow only allows sign-in — it does not create new accounts. You
 
 **Which environment does the MCP server use?**
 
-The one your account is in. A new account starts in sandbox. When you switch between sandbox and production in SolvaPay Console, the next tool call uses the new environment, with no need to reconnect. Each tool result starts with an `Environment: sandbox` or `Environment: live` line (`live` is production), and the `get_environment` tool returns it on its own.
+The one your account is in. A new account starts in sandbox. When you switch between sandbox and production in SolvaPay Console, the next tool call uses the new environment, with no need to reconnect. Each tool result starts with an `Environment: sandbox` or `Environment: live` line (`live` is production), and the `get_account` tool returns it with the account.
 
 **Can I use both sandbox and production keys?**
 
@@ -54,7 +54,7 @@ Streamable HTTP. The server operates in stateless mode — every request is inde
 
 **Is there a rate limit?**
 
-Rate limits depend on your plan. If a customer's usage limits are exceeded, the `check_limits` tool will indicate this and can provide a checkout URL for the customer to upgrade.
+Rate limits depend on your plan.
 
 **What happens if the server is down?**
 
@@ -64,27 +64,34 @@ Tool calls will fail with a connection error. The SolvaPay MCP Server runs on Go
 
 Yes. All communication between your MCP client and the SolvaPay server uses HTTPS (TLS 1.2+).
 
-## Error Handling
+## Error handling
 
 **What does a tool error look like?**
 
-Failed tool calls return a JSON error:
+A tool call that fails returns an error result (`isError: true`) whose text is this JSON:
 
 ```json
 {
   "success": false,
   "error": {
     "code": "NOT_FOUND",
-    "message": "Customer with reference cus_INVALID not found"
+    "message": "Customer not found: cus_INVALID"
   }
 }
 ```
 
-**What are the common error codes?**
+Arguments that don't match a tool's input schema are rejected before the tool runs, with your client's standard invalid-parameters error.
+
+**What are the error codes?**
 
 | Code | Description |
 |---|---|
-| `NOT_FOUND` | The requested resource does not exist |
-| `VALIDATION_ERROR` | Invalid or missing parameters |
+| `VALIDATION_ERROR` | The request was understood but its values were not accepted |
 | `UNAUTHORIZED` | Invalid or expired credentials (API key or OAuth token) |
-| `INTERNAL_ERROR` | Server-side error — retry or contact support |
+| `FORBIDDEN` | Your account isn't allowed to do this |
+| `NOT_FOUND` | The requested resource does not exist |
+| `CONFLICT` | The change conflicts with the current state of the resource |
+| `RATE_LIMITED` | Too many requests. Retry later |
+| `REQUEST_REJECTED` | The request was refused for a reason the `message` states |
+| `TIMEOUT` | No reply in time. The action may still have completed: check its result before you retry |
+| `INTERNAL_ERROR` | Server-side error. Retry or contact support |

@@ -5,15 +5,16 @@
 - This is a documentation site built on [Mintlify](https://mintlify.com)
 - Pages are MDX files with YAML frontmatter
 - Configuration lives in `docs.json`
-- Run `mint dev` to preview locally
-- Run `mint broken-links` to check links
+- Run `mint dev` to preview locally (`npm i -g mint`, or prefix each command with `npx`)
+- Before you open a PR, run `mint validate` and `mint broken-links`. CI runs both on every PR and fails on either
+- Pages listed in `.mintignore` (`internal/`, `migration/`, drafts) are not published
 
 ## Generated and synced content
 
 Two parts of this repo are owned elsewhere. Never edit them by hand.
 
 - `sdks/typescript/**`, `sdks/python/**` and `sdks/go/**` are owned by the `solvapay-sdk` repo (`docs/`, `python/docs/`, `go/docs/`). Fix SDK content there, then run `npx --yes tsx scripts/sync-sdk-docs.ts` here (`--dry-run` first; set `SDK_REPO_DIR` for a checkout that isn't `../solvapay-sdk`). The page list comes from `docs.json`.
-- `api-reference/openapi.json` is generated from the platform services' OpenAPI specs. Fix the spec in the `platform` repo, deploy, then run `npx --yes tsx scripts/sync-backend-openapi.ts` here. Doc-level metadata the script adds (`info`, `servers`) lives in that script. See `API_REFERENCE_OWNERSHIP.md`.
+- `api-reference/openapi.json` is generated from the platform services' OpenAPI specs. Fix the spec in the `platform` repo, then, with platform running locally (below), run `npx --yes tsx scripts/sync-backend-openapi.ts` here. Doc-level metadata the script adds (`info`, `servers`) lives in that script. See `API_REFERENCE_OWNERSHIP.md`.
   - There's no public spec endpoint (`https://api.solvapay.com/v1/openapi.json` returns 404), so a sync needs the services running. Start platform locally (`npm run dev` in the platform repo; it needs `gcloud auth login` and `gcloud auth application-default login` first). Then fetch only the five services that own `/v1/sdk/*` routes:
 
     | Service | Local spec URL |
@@ -81,6 +82,9 @@ Do not document:
 - Security-sensitive implementation details (secrets, internal infra topology, internal tokens)
 
 ## Commits and PRs
+
+Branch off `dev` and open PRs into `dev`. `dev` is merged into `main` in release PRs.
+Link a Linear ticket with `Ref: DEV-NNN`, never `Closes`.
 
 Never add Cursor (or any agent/tool) as `Co-Authored-By`. No "Generated with …"
 trailer, `Made-with` trailer, or tool footer in commit messages or PR bodies.

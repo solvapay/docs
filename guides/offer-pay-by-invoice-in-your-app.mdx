@@ -213,7 +213,7 @@ _, err = client.Request(ctx, http.MethodPost, "/v1/sdk/invoices/"+ref+"/issued",
 
 </CodeGroup>
 
-From then on, you can find the invoice by its id in your books (`listInvoices` with `externalRef`). If your books change the invoice, for example after a credit note, create it again with the same `externalRef` and the new content. While it is open or partially paid, the new content replaces the old.
+From then on, you can find the invoice by its id in your books (`listInvoices` with `externalRef`). If your books change the invoice, for example after a credit note, create it again with the same `externalRef` and `number` and the new content. While it is open or partially paid, the new content replaces the old.
 
 ## Record payments
 

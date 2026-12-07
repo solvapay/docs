@@ -4,7 +4,7 @@ description: "Create invoices through the API from your own app, book them in yo
 ---
 
 <Note>
-  Invoices are in preview. The invoice methods are in the SDKs' preview builds and ship in their next release: `@solvapay/server@preview` for TypeScript, and the `dev` branch for Python and Go.
+  Invoices are in preview. The invoice methods ship in the SDKs' next release. Until then, use a preview build: `npm install @solvapay/server@preview`, `pip install --pre solvapay`, or `go get github.com/solvapay/solvapay-sdk/go@dev`.
 </Note>
 
 Use this guide to let signed-in customers pay by invoice in your own app. You create the invoice in SolvaPay, book it in your accounting system, and record payments as they arrive. SolvaPay keeps the invoice's state, and sends a webhook at each step.

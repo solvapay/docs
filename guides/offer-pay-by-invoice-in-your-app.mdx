@@ -37,7 +37,8 @@ Create the invoice when the customer chooses to pay by invoice. Send your order 
 
 - Leave `externalRef` and `number` out. `externalRef` is the invoice's id in your books, and you report it in a later step. If you book the invoice before you create it, send both, and the invoice is issued at once.
 - Amounts are integers in minor units of the currency: `125000` is 1,250.00 SEK.
-- `lines` is optional. When you send lines, they must add up to `amountDue` with VAT. SolvaPay works out the VAT per rate. If your books round the total, add the rounding as a line at 0% VAT.
+- `lines` is optional. When you send lines, they must add up to `amountDue` with VAT. SolvaPay works out the VAT once per rate, from the sum of that rate's lines, as EN 16931 e-invoices do. If you send `tax` from your books, each rate's VAT may be one minor unit off SolvaPay's, and your figure is kept.
+- If your books round the total, for example to whole kronor (öresavrundning), send the difference as `roundingAmount`, not as a line. It's added after VAT, carries no VAT, and must be less than one whole unit of the currency either way.
 - `payee` holds the bank account the customer pays to. With it, the invoice offers a bank transfer in `paymentOptions`.
 
 <CodeGroup>

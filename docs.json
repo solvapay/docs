@@ -45,6 +45,7 @@
               "guides/add-inline-chat-checkout-react",
               "guides/manage-account-with-admin-mcp",
               "guides/handle-webhooks",
+              "guides/offer-pay-by-invoice-in-your-app",
               "mcp-server/testing-auth-and-paywall"
             ]
           },

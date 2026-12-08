@@ -1,0 +1,321 @@
+---
+title: "Offer pay by invoice in your app"
+description: "Create invoices through the API from your own app, book them in your accounting system, and record payments, with webhooks for every step."
+---
+
+<Note>
+  Invoices are in preview. The invoice methods ship in the SDKs' next release. Until then, use a preview build: `npm install @solvapay/server@preview`, `pip install --pre solvapay`, or `go get github.com/solvapay/solvapay-sdk/go@dev`.
+</Note>
+
+Use this guide to let signed-in customers pay by invoice in your own app. You create the invoice in SolvaPay, book it in your accounting system, and record payments as they arrive. SolvaPay keeps the invoice's state, and sends a webhook at each step.
+
+## Who this is for
+
+- Teams that already invoice from their own accounting system, such as Fortnox
+- Teams that want to offer pay by invoice as a choice in their own checkout or billing page
+- Teams that record bank transfers from their books or their bank
+
+## How it works
+
+1. A signed-in customer picks pay by invoice in your app. You create the invoice with `origin: "api"`. SolvaPay sends `invoice.created`.
+2. You book the invoice in your accounting system and send the invoice to the customer from there.
+3. You report the id and number your books gave the invoice. SolvaPay sends `invoice.issued`.
+4. The customer pays by bank transfer. You record each payment. SolvaPay sends `invoice.partially_paid` or `invoice.paid`.
+5. If the order is called off, you cancel the invoice. SolvaPay sends `invoice.cancelled`.
+
+The money goes straight to your bank account. SolvaPay doesn't hold it.
+
+## Prerequisites
+
+- A SolvaPay secret key (`sk_sandbox_…` while you test)
+- A webhook endpoint subscribed to the `invoice.*` events. See [Handle SolvaPay webhooks safely](/guides/handle-webhooks).
+- An accounting system that gives each invoice an id and a number
+
+## Create the invoice
+
+Create the invoice when the customer chooses to pay by invoice. Send your order id as the idempotency key, so a retry returns the same invoice instead of creating a second one.
+
+- Leave `externalRef` and `number` out. `externalRef` is the invoice's id in your books, and you report it in a later step. If you book the invoice before you create it, send both, and the invoice is issued at once.
+- Amounts are integers in minor units of the currency: `125000` is 1,250.00 SEK.
+- `lines` is optional. When you send lines, they must add up to `amountDue` with VAT. SolvaPay works out the VAT once per rate, from the sum of that rate's lines, as EN 16931 e-invoices do. If you send `tax` from your books, each rate's VAT may be one minor unit off SolvaPay's, and your figure is kept.
+- If your books round the total, for example to whole kronor (öresavrundning), send the difference as `roundingAmount`, not as a line. It's added after VAT, carries no VAT, and must be less than one whole unit of the currency either way.
+- `payee` holds the bank account the customer pays to. With it, the invoice offers a bank transfer in `paymentOptions`.
+
+<CodeGroup>
+
+```typescript TypeScript
+import { createSolvaPayClient } from '@solvapay/server'
+
+const solvapay = createSolvaPayClient({ apiKey: process.env.SOLVAPAY_SECRET_KEY! })
+
+// The invoice methods are optional on the SolvaPayClient type; this client has them.
+const invoice = await solvapay.createInvoice!({
+  idempotencyKey: order.id,
+  origin: 'api',
+  issueDate: '2026-12-07',
+  terms: 30,
+  currency: 'SEK',
+  amountDue: 125_000,
+  lines: [{ description: 'Pro plan, December', quantity: 1, unitPrice: 100_000, vatRate: 25 }],
+  reference: { scheme: 'none' },
+  payer: { name: 'Acme AB', country: 'SE', email: 'ap@acme.example' },
+  payee: { name: 'Example AB', accounts: [{ scheme: 'se_bankgiro', value: '5050-1055' }] },
+})
+
+await saveInvoiceRef(order.id, invoice.ref)
+```
+
+```python Python
+import os
+from solvapay import ApiClient
+
+api = ApiClient(api_key=os.environ["SOLVAPAY_SECRET_KEY"])
+
+invoice = api.create_invoice(
+    idempotency_key=order.id,
+    body={
+        "origin": "api",
+        "issueDate": "2026-12-07",
+        "terms": 30,
+        "currency": "SEK",
+        "amountDue": 125000,
+        "lines": [{"description": "Pro plan, December", "quantity": 1, "unitPrice": 100000, "vatRate": 25}],
+        "reference": {"scheme": "none"},
+        "payer": {"name": "Acme AB", "country": "SE", "email": "ap@acme.example"},
+        "payee": {"name": "Example AB", "accounts": [{"scheme": "se_bankgiro", "value": "5050-1055"}]},
+    },
+)
+
+save_invoice_ref(order.id, invoice.ref)
+```
+
+```go Go
+// The Go SDK has the invoice models; send the request with Client.Request.
+client, err := solvapay.NewClient(solvapay.Config{}) // reads SOLVAPAY_SECRET_KEY
+if err != nil {
+	return err
+}
+
+raw, err := client.Request(ctx, http.MethodPost, "/v1/sdk/invoices", nil,
+	http.Header{"Idempotency-Key": {order.ID}},
+	map[string]any{
+		"origin":    "api",
+		"issueDate": "2026-12-07",
+		"terms":     30,
+		"currency":  "SEK",
+		"amountDue": 125000,
+		"lines": []map[string]any{
+			{"description": "Pro plan, December", "quantity": 1, "unitPrice": 100000, "vatRate": 25},
+		},
+		"reference": map[string]any{"scheme": "none"},
+		"payer":     map[string]any{"name": "Acme AB", "country": "SE", "email": "ap@acme.example"},
+		"payee": map[string]any{
+			"name":     "Example AB",
+			"accounts": []map[string]any{{"scheme": "se_bankgiro", "value": "5050-1055"}},
+		},
+	})
+if err != nil {
+	return err
+}
+
+var invoice api.SdkInvoiceResponse // github.com/solvapay/solvapay-sdk/go/api
+if err := json.Unmarshal(raw, &invoice); err != nil {
+	return err
+}
+```
+
+</CodeGroup>
+
+The answer is the invoice: its `ref` (`inv_…`), `status` (`open`), the amounts, and `paymentOptions`. Keep the `ref` with your order.
+
+## Book the invoice in your accounting system
+
+When `invoice.created` arrives, create the invoice in your accounting system and send it to the customer from there. The event's `data.object` is the invoice, in the same shape the API returns.
+
+<CodeGroup>
+
+```typescript TypeScript
+import { verifyWebhook } from '@solvapay/server'
+
+app.post('/webhooks/solvapay', express.raw({ type: 'application/json' }), async (req, res) => {
+  const event = verifyWebhook({
+    body: req.body.toString('utf8'),
+    signature: req.header('SV-Signature') ?? '',
+    secret: process.env.SOLVAPAY_WEBHOOK_SECRET!,
+  })
+
+  if (event.type === 'invoice.created' && event.data.object.origin === 'api') {
+    await queueBooking(event.data.object.ref)
+  }
+  res.json({ received: true })
+})
+```
+
+```python Python
+from solvapay import verify_webhook
+
+event = verify_webhook(
+    body=request_body,
+    signature=request.headers.get("SV-Signature"),
+    secret=os.environ["SOLVAPAY_WEBHOOK_SECRET"],
+)
+
+if event["type"] == "invoice.created" and event["data"]["object"]["origin"] == "api":
+    queue_booking(event["data"]["object"]["ref"])
+```
+
+```go Go
+event, err := solvapay.VerifyWebhook(body, r.Header.Get("SV-Signature"), os.Getenv("SOLVAPAY_WEBHOOK_SECRET"), time.Time{})
+if err != nil {
+	http.Error(w, "invalid signature", http.StatusUnauthorized)
+	return
+}
+
+e := event.(map[string]any)
+invoice := e["data"].(map[string]any)["object"].(map[string]any)
+if e["type"] == "invoice.created" && invoice["origin"] == "api" {
+	queueBooking(invoice["ref"].(string))
+}
+```
+
+</CodeGroup>
+
+Book the invoice from a queue rather than inside the webhook handler, and return `2xx` quickly. A delivery can arrive more than once, so book each `ref` once.
+
+## Report the books' id and number
+
+Once your books have the invoice, send the id and number they gave it. The invoice then holds them, and SolvaPay sends `invoice.issued` once. Sending the same id and number again changes nothing.
+
+<CodeGroup>
+
+```typescript TypeScript
+const issued = await solvapay.markInvoiceIssued!({
+  ref: invoice.ref,
+  externalRef: booked.id, // the invoice's id in your books
+  number: booked.number, // the number your books gave it
+})
+```
+
+```python Python
+issued = api.mark_invoice_issued(
+    ref=invoice.ref,
+    body={"externalRef": booked.id, "number": booked.number},
+)
+```
+
+```go Go
+ref, err := solvapay.PathSegment(invoice.Ref)
+if err != nil {
+	return err
+}
+_, err = client.Request(ctx, http.MethodPost, "/v1/sdk/invoices/"+ref+"/issued", nil, nil,
+	map[string]any{"externalRef": booked.ID, "number": booked.Number})
+```
+
+</CodeGroup>
+
+From then on, you can find the invoice by its id in your books (`listInvoices` with `externalRef`). If your books change the invoice, for example after a credit note, create it again with the same `externalRef` and `number` and the new content. While it is open or partially paid, the new content replaces the old.
+
+## Record payments
+
+When a payment shows up in your books or your bank, record it on the invoice. `evidence.ref` is the payment's id where you saw it. Recording the same `evidence.ref` again records nothing new, so you can safely retry, or run your reconciliation more than once.
+
+<CodeGroup>
+
+```typescript TypeScript
+const { invoice: updated, recorded } = await solvapay.recordInvoicePayment!({
+  ref: invoice.ref,
+  amount: 125_000,
+  method: 'bank_transfer',
+  paidAt: '2026-12-20',
+  evidence: { ref: bankTransaction.id, description: 'Bankgiro payment' },
+})
+```
+
+```python Python
+result = api.record_invoice_payment(
+    ref=invoice.ref,
+    body={
+        "amount": 125000,
+        "method": "bank_transfer",
+        "paidAt": "2026-12-20",
+        "evidence": {"ref": bank_transaction.id, "description": "Bankgiro payment"},
+    },
+)
+```
+
+```go Go
+_, err = client.Request(ctx, http.MethodPost, "/v1/sdk/invoices/"+ref+"/payments", nil, nil,
+	map[string]any{
+		"amount":   125000,
+		"method":   "bank_transfer",
+		"paidAt":   "2026-12-20",
+		"evidence": map[string]any{"ref": bankTransaction.ID, "description": "Bankgiro payment"},
+	})
+```
+
+</CodeGroup>
+
+- A payment that leaves part of the invoice unpaid sends `invoice.partially_paid`, with the payment in `data.payment`.
+- The payment that pays it in full sends `invoice.paid`.
+- A payment beyond what is due is recorded, and the invoice shows it in `amountOverpaid` and `overpaid: true`.
+- Overdue is not a status. The invoice shows `overdue: true` once its `dueDate` has passed and something remains to pay.
+
+## Cancel an invoice
+
+Cancel an invoice that will not be paid, for example when the order is called off. SolvaPay sends `invoice.cancelled`. Cancelling it again changes nothing. A paid invoice can't be cancelled.
+
+<CodeGroup>
+
+```typescript TypeScript
+await solvapay.cancelInvoice!({ ref: invoice.ref })
+```
+
+```python Python
+api.cancel_invoice(ref=invoice.ref)
+```
+
+```go Go
+_, err = client.Request(ctx, http.MethodPost, "/v1/sdk/invoices/"+ref+"/cancel", nil, nil, nil)
+```
+
+</CodeGroup>
+
+Credit the invoice in your books too. SolvaPay doesn't change your books.
+
+## Give the customer access
+
+SolvaPay doesn't yet link an invoice to a customer's plan or credits. Until it does, give access in your own app when you handle the events. Choose when:
+
+- On `invoice.issued`, if you trust the customer to pay, as with an existing business customer.
+- On `invoice.paid`, if access should wait for the money.
+
+Decide in your app what an `invoice.cancelled` or a long-overdue invoice does to access you already gave.
+
+## Errors
+
+| Status | Code | What happened |
+| --- | --- | --- |
+| 400 | — | The invoice is invalid: the message names the field. For example, the lines don't add up to `amountDue`, or `externalRef` came without `number`. |
+| 400 | — | No `externalRef` and no idempotency key. |
+| 404 | `invoice_not_found` | No invoice of yours has that `ref`. |
+| 409 | `invoice_idempotency_key_reused` | The idempotency key was used for an invoice with other content. |
+| 409 | `invoice_already_issued` | The invoice is already issued with another id or number. |
+| 409 | `invoice_external_ref_taken` | Another invoice already holds that id in the books. |
+| 409 | `invoice_external_ref_differs` | The invoice already has another id in the books. |
+| 409 | `invoice_cancelled` | The invoice is cancelled, so it can't be issued or paid. |
+| 409 | `invoice_paid` | The invoice is paid, so it can't be cancelled. |
+| 409 | `invoice_payment_evidence_reused` | A payment with that `evidence.ref` was recorded with another amount. |
+| 409 | `invoice_closed` | The invoice is paid or cancelled, so its content can't change. |
+
+## Verify
+
+- In sandbox, create an invoice and check that `invoice.created` reaches your endpoint.
+- Report an id and number, and check `invoice.issued` arrives once, even when you report them twice.
+- Record a part payment and then the rest, and check `invoice.partially_paid` then `invoice.paid`.
+- Retry a create with the same order id, and check you get the same invoice `ref`.
+
+## Next related tasks
+
+- [Handle SolvaPay webhooks safely](/guides/handle-webhooks)
+- [Webhooks reference](/webhooks)
